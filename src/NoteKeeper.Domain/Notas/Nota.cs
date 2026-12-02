@@ -122,6 +122,33 @@ public sealed class Nota
         }
     }
 
+    public void Arquivar()
+    {
+        Arquivada = true;
+    }
+
+    public void Desarquivar()
+    {
+        Arquivada = false;
+    }
+
+    public void EnviarParaLixeira(DateTime agora)
+    {
+        if (Excluida)
+        {
+            return;
+        }
+
+        Excluida = true;
+        ExcluidaEm = NormalizarUtc(agora);
+    }
+
+    public void Restaurar()
+    {
+        Excluida = false;
+        ExcluidaEm = null;
+    }
+
     private static void ValidarPrioridade(Prioridade prioridade)
     {
         if (!Enum.IsDefined(prioridade))
@@ -145,8 +172,13 @@ public sealed class Nota
             return null;
         }
 
-        return lembreteEm.Value.Kind == DateTimeKind.Unspecified
-            ? DateTime.SpecifyKind(lembreteEm.Value, DateTimeKind.Utc)
-            : lembreteEm.Value.ToUniversalTime();
+        return NormalizarUtc(lembreteEm.Value);
+    }
+
+    private static DateTime NormalizarUtc(DateTime valor)
+    {
+        return valor.Kind == DateTimeKind.Unspecified
+            ? DateTime.SpecifyKind(valor, DateTimeKind.Utc)
+            : valor.ToUniversalTime();
     }
 }

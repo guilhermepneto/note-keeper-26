@@ -1,0 +1,24 @@
+@model NotaFormularioViewModel
+
+<input type="hidden" asp-for="Id" />
+<input type="hidden" asp-for="Modo" />
+
+<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+<div class="mb-3">
+    <label asp-for="Titulo" class="form-label"></label>
+    <input asp-for="Titulo" class="form-control" />
+    <span asp-validation-for="Titulo" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Descricao" class="form-label"></label>
+    <textarea asp-for="Descricao" class="form-control" rows="5"></textarea>
+    <span asp-validation-for="Descricao" class="text-danger"></span>
+</div>
+
+<div class="mb-3">
+    <label asp-for="Prioridade" class="form-label"></label>
+    <select asp-for="Prioridade" asp-items="RotulosDePrioridade.Opcoes()" class="form-select"></select>
+    <span asp-validation-for="Prioridade" class="text-danger"></span>
+</div>

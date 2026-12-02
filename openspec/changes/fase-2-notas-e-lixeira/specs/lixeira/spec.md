@@ -93,14 +93,39 @@ Excluir uma nota já excluída SHALL NOT alterar a data de exclusão original. R
 
 ### Requirement: Confirmação das ações destrutivas
 
-A interface SHALL solicitar confirmação explícita antes de enviar uma nota para a lixeira e antes de excluir uma nota definitivamente.
+A interface SHALL tratar cada exclusão em uma página de confirmação dedicada, no mesmo padrão de criação e edição: uma requisição GET SHALL exibir os dados da nota e pedir confirmação explícita, e somente o POST da página de confirmação SHALL executar a ação. Cancelar SHALL retornar à listagem sem alterar a nota.
 
-#### Scenario: Confirmar envio para a lixeira
+#### Scenario: Abrir a confirmação de envio para a lixeira
 
-- **WHEN** o usuário aciona a exclusão de uma nota
-- **THEN** a interface pede confirmação antes de executar a ação
+- **WHEN** o usuário aciona "Excluir" em uma nota ativa
+- **THEN** o sistema abre uma página com o título, a descrição e a prioridade da nota, pedindo confirmação antes de enviá-la para a lixeira
 
-#### Scenario: Confirmar exclusão definitiva
+#### Scenario: Cancelar o envio para a lixeira
 
-- **WHEN** o usuário aciona a exclusão definitiva de uma nota na lixeira
-- **THEN** a interface pede confirmação, deixando claro que a ação não pode ser desfeita
+- **WHEN** o usuário cancela a confirmação de envio para a lixeira
+- **THEN** a nota permanece ativa e o sistema volta para a listagem de notas ativas
+
+#### Scenario: Confirmar o envio para a lixeira
+
+- **WHEN** o usuário confirma a exclusão na página de confirmação
+- **THEN** a nota é enviada para a lixeira e o sistema volta para a listagem de notas ativas
+
+#### Scenario: Abrir a confirmação de exclusão definitiva
+
+- **WHEN** o usuário aciona "Excluir definitivamente" em uma nota da lixeira
+- **THEN** o sistema abre uma página com os dados da nota e um aviso de que a ação não pode ser desfeita
+
+#### Scenario: Cancelar a exclusão definitiva
+
+- **WHEN** o usuário cancela a confirmação de exclusão definitiva
+- **THEN** a nota permanece na lixeira e o sistema volta para a lixeira
+
+#### Scenario: Confirmação de nota inexistente
+
+- **WHEN** o usuário acessa a página de confirmação de um identificador que não existe
+- **THEN** o sistema responde com "não encontrado"
+
+#### Scenario: Confirmação de exclusão definitiva fora da lixeira
+
+- **WHEN** o usuário acessa a página de exclusão definitiva de uma nota que não está na lixeira
+- **THEN** o sistema responde com "não encontrado" e a nota permanece intacta

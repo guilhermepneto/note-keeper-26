@@ -186,4 +186,80 @@ public sealed class NotaTestes
         Assert.ThrowsExactly<ExcecaoDeDominio>(
             () => nota.Atualizar(string.Empty, null, Prioridade.Media, CorNota.Padrao, null));
     }
+
+    [TestMethod]
+    public void EnviarParaLixeira_DeveMarcarNotaComDataUtc()
+    {
+        Nota nota = Nota.Criar("Nota");
+        DateTime agora = new(2026, 12, 1, 10, 30, 0, DateTimeKind.Utc);
+
+        nota.EnviarParaLixeira(agora);
+
+        Assert.IsTrue(nota.Excluida);
+        Assert.IsNotNull(nota.ExcluidaEm);
+        Assert.AreEqual(agora, nota.ExcluidaEm.Value);
+        Assert.AreEqual(DateTimeKind.Utc, nota.ExcluidaEm.Value.Kind);
+    }
+
+    [TestMethod]
+    public void EnviarParaLixeira_ComDataSemFuso_DeveAssumirUtc()
+    {
+        Nota nota = Nota.Criar("Nota");
+        DateTime agora = new(2026, 12, 1, 10, 30, 0, DateTimeKind.Unspecified);
+
+        nota.EnviarParaLixeira(agora);
+
+        Assert.IsNotNull(nota.ExcluidaEm);
+        Assert.AreEqual(agora, nota.ExcluidaEm.Value);
+        Assert.AreEqual(DateTimeKind.Utc, nota.ExcluidaEm.Value.Kind);
+    }
+
+    [TestMethod]
+    public void EnviarParaLixeira_Novamente_DevePreservarDataOriginal()
+    {
+        Nota nota = Nota.Criar("Nota");
+        DateTime primeiraData = new(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+
+        nota.EnviarParaLixeira(primeiraData);
+        nota.EnviarParaLixeira(primeiraData.AddHours(1));
+
+        Assert.AreEqual(primeiraData, nota.ExcluidaEm!.Value);
+    }
+
+    [TestMethod]
+    public void Restaurar_DeveLimparExclusao()
+    {
+        Nota nota = Nota.Criar("Nota");
+        nota.EnviarParaLixeira(DateTime.UtcNow);
+
+        nota.Restaurar();
+
+        Assert.IsFalse(nota.Excluida);
+        Assert.IsNull(nota.ExcluidaEm);
+    }
+
+    [TestMethod]
+    public void Restaurar_NotaAtiva_NaoDeveAlterarDados()
+    {
+        Nota nota = Nota.Criar("Nota", "Descrição");
+
+        nota.Restaurar();
+
+        Assert.IsFalse(nota.Excluida);
+        Assert.IsNull(nota.ExcluidaEm);
+        Assert.AreEqual("Nota", nota.Titulo);
+        Assert.AreEqual("Descrição", nota.Descricao);
+    }
+
+    [TestMethod]
+    public void ArquivarEDesarquivar_DevemAlternarFlag()
+    {
+        Nota nota = Nota.Criar("Nota");
+
+        nota.Arquivar();
+        Assert.IsTrue(nota.Arquivada);
+
+        nota.Desarquivar();
+        Assert.IsFalse(nota.Arquivada);
+    }
 }

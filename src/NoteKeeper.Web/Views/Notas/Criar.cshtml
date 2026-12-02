@@ -1,0 +1,25 @@
+@model NotaFormularioViewModel
+@{
+    ViewData["Title"] = "Nova nota";
+}
+
+<h1 class="h3 mb-3">Nova nota</h1>
+
+<div class="row">
+    <div class="col-lg-8">
+        <form asp-action="Criar" method="post">
+            <partial name="_FormularioNota" model="Model" />
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Salvar</button>
+                <a class="btn btn-outline-secondary"
+                   asp-action="Index"
+                   asp-route-modo="@ModoListagemDaQuery.NomeDoModo(Model.Modo)">Cancelar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -8,14 +8,14 @@ Aplicação web de anotações inspirada no Google Keep, de uso individual e sem
 |---|---|---|
 | 0 | Fundação | Concluída |
 | 1 | Domínio e persistência | Concluída |
-| 2 | Notas e lixeira | Planejada |
+| 2 | Notas e lixeira | Concluída |
 | 3 | Categorias e vínculo N:N | Planejada |
 | 4 | Filtro por categoria | Planejada |
 | 5 | Busca, fixação e arquivamento | Planejada |
 | 6 | Cores e lembretes | Planejada |
 | 7 | Consolidação | Planejada |
 
-A Fase 1 entrega o modelo de domínio, o `DbContext`, as configurações do EF Core, a migration inicial e os testes de domínio. Ainda não há telas de negócio, controllers de notas/categorias, repositórios nem serviços de aplicação.
+A Fase 2 entrega o CRUD de notas com título, descrição e prioridade, além da lixeira reversível (excluir, restaurar e excluir definitivamente). As categorias, o filtro por categoria, a busca, a fixação, o arquivamento pela interface, as cores e os lembretes continuam fora desta fase.
 
 ## Stack
 
@@ -41,9 +41,15 @@ src/
     Categorias/               Categoria
     Notas/                    Nota, Prioridade e CorNota
   NoteKeeper.Application/     Casos de uso, DTOs e interfaces
+    Comum/                    IUnidadeDeTrabalho
+    Notas/                    ServicoNota, IRepositorioNota, DTOs e filtros
   NoteKeeper.Infrastructure/  EF Core, configurações, migrations e repositórios
     Persistencia/             ContextoNoteKeeper e configurações
+    Persistencia/Repositorios/ RepositorioNota
   NoteKeeper.Web/             Controllers, ViewModels e Views Razor
+    Controllers/              NotasController e HomeController
+    Models/                   ViewModels e helpers de apresentação
+    Views/Notas/              Index, Criar, Editar, Excluir, ExcluirDefinitivamente e partials
 tests/
   NoteKeeper.Domain.Tests/
   NoteKeeper.Application.Tests/
@@ -76,11 +82,27 @@ tests/
 - Filtro global `Excluida == false` para notas.
 - `CriadaEm`/`AtualizadaEm` preenchidas em UTC no `SaveChanges`.
 - Migration inicial versionada em `src/NoteKeeper.Infrastructure/Persistencia/Migrations`.
+- `RepositorioNota` com `IgnoreQueryFilters` nos modos que precisam de notas excluídas/arquivadas, projeção de listagem ordenada e implementação de `IUnidadeDeTrabalho` na mesma instância `Scoped`.
+
+### Aplicação
+
+- `ServicoNota` com os casos de uso de listar, obter para edição, criar, atualizar, enviar para lixeira, restaurar e excluir definitivamente.
+- `ModoListagem` (Ativas, Arquivadas, Lixeira), `FiltroNota`, `DadosNota` e `NotaDto`.
+- Extensões `AplicarModo` e `OrdenarParaListagem` sobre `IQueryable<Nota>`, reutilizadas pelo repositório.
+- `IRepositorioNota` e `IUnidadeDeTrabalho` como portas da camada de aplicação.
+
+### Web
+
+- `NotasController` em `/notas` com listagem por modo, criação, edição, exclusão, restauração e exclusão definitiva (POST/Redirect/Get e `TempData`).
+- Exclusões em páginas de confirmação dedicadas (`Excluir` e `ExcluirDefinitivamente`), no mesmo padrão de criação e edição: o GET mostra os dados da nota e o POST confirma a ação.
+- `HomeController.Index` redireciona para `/notas`; a rota padrão continua no `Home`.
+- Telas `Index`, `Criar` e `Editar` em pt-BR, com partial `_FormularioNota`, validação client/server e confirmação nas ações destrutivas.
+- Navegação Notas/Arquivadas/Lixeira no layout.
 
 ### Testes
 
-- 29 testes de domínio cobrindo RN-01, RN-02, RN-03 e o formato do título de categoria (RN-04).
-- Teste de fundação da Application mantido até a Fase 2.
+- 35 testes de domínio cobrindo RN-01, RN-02, RN-03, o formato do título de categoria (RN-04) e as transições de lixeira/arquivamento.
+- 19 testes de aplicação cobrindo filtros de listagem (RN-05), criação, atualização preservando cor/lembrete, exclusão lógica idempotente, restauração, consulta para a lixeira e exclusão definitiva (RN-06).
 
 ## Pré-requisitos
 
@@ -111,6 +133,22 @@ Perfis disponíveis:
 
 - HTTP: `http://localhost:5251`
 - HTTPS: `https://localhost:7132`
+
+## Rotas
+
+| Rota | Método | Descrição |
+|---|---|---|
+| `/` | GET | Redireciona para `/notas` |
+| `/notas` | GET | Notas ativas |
+| `/notas?modo=arquivadas` | GET | Notas arquivadas |
+| `/notas?modo=lixeira` | GET | Notas na lixeira |
+| `/notas/criar` | GET/POST | Formulário e criação de nota |
+| `/notas/{id}/editar` | GET/POST | Formulário e atualização de nota |
+| `/notas/{id}/excluir` | GET/POST | Página de confirmação e envio da nota para a lixeira |
+| `/notas/{id}/restaurar` | POST | Restaura a nota da lixeira |
+| `/notas/{id}/excluir-definitivamente` | GET/POST | Página de confirmação e remoção definitiva da nota |
+
+Modo ausente ou inválido na query string cai em `Ativas`. As ações de escrita usam POST/Redirect/Get com `TempData` para as mensagens.
 
 ## Como testar
 

@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NoteKeeper.Application.Comum;
+using NoteKeeper.Application.Notas;
 using NoteKeeper.Infrastructure.Persistencia;
+using NoteKeeper.Infrastructure.Persistencia.Repositorios;
 
 namespace NoteKeeper.Infrastructure;
 
@@ -21,6 +24,10 @@ public static class InjecaoDeDependencia
         }
 
         servicos.AddDbContext<ContextoNoteKeeper>(opcoes => opcoes.UseSqlServer(conexao));
+
+        servicos.AddScoped<RepositorioNota>();
+        servicos.AddScoped<IRepositorioNota>(provedor => provedor.GetRequiredService<RepositorioNota>());
+        servicos.AddScoped<IUnidadeDeTrabalho>(provedor => provedor.GetRequiredService<RepositorioNota>());
 
         return servicos;
     }

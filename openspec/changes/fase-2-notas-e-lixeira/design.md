@@ -91,8 +91,10 @@ public static IQueryable<Nota> AplicarModo(this IQueryable<Nota> consulta, ModoL
         _ => throw new ArgumentOutOfRangeException(nameof(modo))
     };
 
-public static IQueryable<Nota> OrdenarParaListagem(this IQueryable<Nota> consulta) =>
-    consulta.OrderByDescending(n => n.AtualizadaEm ?? n.CriadaEm);
+public static IQueryable<Nota> OrdenarParaListagem(this IQueryable<Nota> consulta, ModoListagem modo) =>
+    modo == ModoListagem.Lixeira
+        ? consulta.OrderByDescending(n => n.ExcluidaEm)
+        : consulta.OrderByDescending(n => n.AtualizadaEm ?? n.CriadaEm);
 ```
 
 O repositório EF aplica `IgnoreQueryFilters()` e reutiliza essas extensões, inclusive no modo ativas:
@@ -102,7 +104,7 @@ return await _contexto.Notas
     .IgnoreQueryFilters()
     .AsNoTracking()
     .AplicarModo(filtro.Modo)
-    .OrdenarParaListagem()
+    .OrdenarParaListagem(filtro.Modo)
     .ToListAsync(ct);
 ```
 
@@ -149,6 +151,7 @@ Também são adicionados `Arquivar()` e `Desarquivar()` (flags simples, sem data
 |---|---|---|
 | `ListarAsync(FiltroNota)` | `IReadOnlyList<NotaDto>` | Delega ao repositório e mapeia |
 | `ObterParaEdicaoAsync(Guid)` | `NotaDto?` | `null` se não existir ou estiver excluída |
+| `ObterDaLixeiraAsync(Guid)` | `NotaDto?` | `null` se não existir ou não estiver excluída |
 | `CriarAsync(DadosNota)` | `Guid` | Cria, adiciona e salva |
 | `AtualizarAsync(Guid, DadosNota)` | `bool` | `false` se não existir/estiver excluída; preserva `Cor` e `LembreteEm` |
 | `EnviarParaLixeiraAsync(Guid)` | `bool` | `false` se não existir; idempotente se já excluída |
@@ -196,13 +199,16 @@ public sealed record NotaDto(
 | `POST /notas/criar` | `Criar(NotaFormularioViewModel)` | Valida, cria e redireciona |
 | `GET /notas/{id:guid}/editar` | `Editar(Guid id)` | Formulário preenchido ou 404 |
 | `POST /notas/{id:guid}/editar` | `Editar(Guid id, NotaFormularioViewModel)` | Valida, atualiza e redireciona |
-| `POST /notas/{id:guid}/excluir` | `Excluir(Guid id)` | Envia para a lixeira |
+| `GET /notas/{id:guid}/excluir` | `Excluir(Guid id)` | Página de confirmação do envio para a lixeira, ou 404 |
+| `POST /notas/{id:guid}/excluir` | `Excluir(Guid id)` | Confirma e envia para a lixeira |
 | `POST /notas/{id:guid}/restaurar` | `Restaurar(Guid id)` | Restaura |
-| `POST /notas/{id:guid}/excluir-definitivamente` | `ExcluirDefinitivamente(Guid id)` | Remove em definitivo |
+| `GET /notas/{id:guid}/excluir-definitivamente` | `ExcluirDefinitivamente(Guid id)` | Página de confirmação da exclusão definitiva, ou 404 |
+| `POST /notas/{id:guid}/excluir-definitivamente` | `ExcluirDefinitivamente(Guid id)` | Confirma e remove em definitivo |
 
 - Todas as actions de escrita usam POST/Redirect/Get e gravam uma mensagem em `TempData`.
+- As exclusões usam GET para exibir a confirmação e POST para executar; a página de confirmação carrega o `modo` apenas para o link de cancelar.
 - O formulário carrega `modo` em campo oculto para o redirect voltar ao modo de origem.
-- `modo` é analisado com `Enum.TryParse` + `Enum.IsDefined`; valor ausente ou inválido vira `Ativas`.
+- `modo` é analisado comparando os nomes dos valores do enum sem diferenciar maiúsculas de minúsculas; valor ausente ou inválido vira `Ativas`.
 - Erros de `ExcecaoDeDominio` capturados no controller viram `ModelState` (formulários) ou `TempData` (ações destrutivas).
 
 ### D7 — ViewModels e validação
@@ -231,6 +237,7 @@ public sealed class NotaFormularioViewModel
 ```
 
 - `NotasIndexViewModel` agrupa `ModoListagem Modo` e `IReadOnlyList<NotaDto> Notas`.
+- `ExclusaoNotaViewModel` agrupa `Id`, `Titulo`, `Descricao`, `Prioridade`, `ExcluidaEm` e `Modo`, servindo às páginas `Excluir` e `ExcluirDefinitivamente`.
 - Os rótulos acentuados das prioridades (`Média`, `Urgente` etc.) ficam em um helper de apresentação (`RotulosDePrioridade`), sem alterar os valores do enum.
 - A validação de domínio continua sendo a última linha de defesa: mesmo que a ViewModel passe, `Nota.Criar`/`Atualizar` revalidam.
 
@@ -241,7 +248,7 @@ public sealed class NotaFormularioViewModel
   - Lixeira: "Restaurar" e "Excluir definitivamente", com data de exclusão.
   - Arquivadas: estado vazio nesta fase, sem ações.
 - `Views/Notas/Criar.cshtml` e `Editar.cshtml` compartilham o partial `_FormularioNota.cshtml`.
-- Confirmações usam `onsubmit="return confirm('...')"` nos formulários POST de exclusão e exclusão definitiva.
+- `Views/Notas/Excluir.cshtml` e `ExcluirDefinitivamente.cshtml` são páginas de confirmação dedicadas, com o partial `_ResumoNota.cshtml` (título, descrição e prioridade) e botões Confirmar/Cancelar. A `Index` aponta para essas páginas com links GET; a ação só executa no POST da confirmação, sem `confirm()` em JavaScript.
 - `_Layout.cshtml` passa a ter marca "NoteKeeper", navegação Notas/Arquivadas/Lixeira e idioma `pt-BR`. Os links Home/Privacy do template são removidos.
 - A rota padrão continua `{controller=Home}/{action=Index}/{id?}`; `HomeController.Index` apenas redireciona para `/notas`, e `Views/Home/Index.cshtml`/`Privacy.cshtml` são removidas. Manter a rota padrão evita conflito com o roteamento por atributo de `NotasController` (ações com atributo não são alcançáveis pela rota convencional). `HomeController.Error` permanece para o `UseExceptionHandler`.
 
@@ -255,7 +262,7 @@ public sealed class NotaFormularioViewModel
 
 - **Domain** (`NotaTestes`): `EnviarParaLixeira` marca a nota e preenche a data em UTC; segunda chamada preserva a data; `Restaurar` limpa os dois campos; `Restaurar` em nota ativa é inofensivo; `Arquivar`/`Desarquivar` alternam a flag.
 - **Application** (`ConsultasDeNotaTestes`): `AplicarModo` cobre RN-05 (ativas excluem excluídas e arquivadas; arquivadas; lixeira) usando listas em memória com `AsQueryable()`. A ordenação não é testada aqui porque `CriadaEm`/`AtualizadaEm` são preenchidas pelo `SaveChanges`; ela é verificada no fluxo manual da tarefa 6.2.
-- **Application** (`ServicoNotaTestes`): com repositório e unidade de trabalho fake, cobre criação, atualização preservando cor/lembrete, exclusão lógica, restauração, exclusão definitiva bloqueada fora da lixeira e idempotência (RN-06).
+- **Application** (`ServicoNotaTestes`): com repositório e unidade de trabalho fake, cobre criação, atualização preservando cor/lembrete, exclusão lógica, restauração, exclusão definitiva bloqueada fora da lixeira e idempotência (RN-06). `ObterDaLixeiraAsync` retorna o DTO apenas para nota excluída e `null` para nota ativa ou inexistente.
 - `TesteDeFundacao.cs` é removido.
 
 ## Risks / Trade-offs

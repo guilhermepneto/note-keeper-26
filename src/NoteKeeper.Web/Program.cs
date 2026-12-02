@@ -1,9 +1,13 @@
+using NoteKeeper.Application.Notas;
 using NoteKeeper.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Adiciona os serviços do MVC.
 builder.Services.AddControllersWithViews();
+
+// Registra os casos de uso da camada de aplicação.
+builder.Services.AddScoped<ServicoNota>();
 
 // Registra a composição da camada de infraestrutura.
 builder.Services.AdicionarInfraestrutura(builder.Configuration);

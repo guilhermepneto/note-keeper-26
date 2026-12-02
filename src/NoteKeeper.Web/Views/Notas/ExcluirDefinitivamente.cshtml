@@ -1,0 +1,26 @@
+@model ExclusaoNotaViewModel
+@{
+    ViewData["Title"] = "Excluir definitivamente";
+}
+
+<h1 class="h3 mb-3">Excluir definitivamente</h1>
+
+<div class="alert alert-danger" role="alert">
+    Esta ação não pode ser desfeita. A nota e seus vínculos serão removidos.
+</div>
+
+<partial name="_ResumoNota" model="Model" />
+
+@if (Model.ExcluidaEm is not null)
+{
+    <p class="text-muted small">
+        Excluída em @DateTime.SpecifyKind(Model.ExcluidaEm.Value, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+    </p>
+}
+
+<form asp-action="ConfirmarExclusaoDefinitiva" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+    <button type="submit" class="btn btn-danger">Excluir definitivamente</button>
+    <a class="btn btn-outline-secondary"
+       asp-action="Index"
+       asp-route-modo="@ModoListagemDaQuery.NomeDoModo(Model.Modo)">Cancelar</a>
+</form>
