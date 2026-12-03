@@ -166,6 +166,54 @@ public sealed class NotaTestes
     }
 
     [TestMethod]
+    public void DefinirCategorias_DeveSubstituirColecao()
+    {
+        Nota nota = Nota.Criar("Nota");
+        Categoria trabalho = Categoria.Criar("Trabalho");
+        Categoria pessoal = Categoria.Criar("Pessoal");
+        Categoria estudos = Categoria.Criar("Estudos");
+        nota.AdicionarCategoria(trabalho);
+
+        nota.DefinirCategorias(new[] { pessoal, estudos });
+
+        Assert.AreEqual(2, nota.Categorias.Count);
+        CollectionAssert.AreEquivalent(
+            new[] { pessoal, estudos },
+            nota.Categorias.ToList());
+    }
+
+    [TestMethod]
+    public void DefinirCategorias_ComListaVazia_DeveLimparColecao()
+    {
+        Nota nota = Nota.Criar("Nota");
+        nota.AdicionarCategoria(Categoria.Criar("Trabalho"));
+
+        nota.DefinirCategorias(Array.Empty<Categoria>());
+
+        Assert.AreEqual(0, nota.Categorias.Count);
+    }
+
+    [TestMethod]
+    public void DefinirCategorias_ComDuplicatas_NaoDeveDuplicar()
+    {
+        Nota nota = Nota.Criar("Nota");
+        Categoria categoria = Categoria.Criar("Trabalho");
+
+        nota.DefinirCategorias(new[] { categoria, categoria });
+
+        Assert.AreEqual(1, nota.Categorias.Count);
+    }
+
+    [TestMethod]
+    public void DefinirCategorias_ComNull_DeveLancarExcecao()
+    {
+        Nota nota = Nota.Criar("Nota");
+
+        Assert.ThrowsExactly<ArgumentNullException>(
+            () => nota.DefinirCategorias(null!));
+    }
+
+    [TestMethod]
     public void Atualizar_ComDadosValidos_DeveAlterarCampos()
     {
         Nota nota = Nota.Criar("Antigo", "Descrição antiga");

@@ -1,0 +1,37 @@
+@model ExclusaoCategoriaViewModel
+@{
+    ViewData["Title"] = "Excluir categoria";
+}
+
+<h1 class="h3 mb-3">Excluir categoria</h1>
+
+<p class="text-muted">
+    A categoria será removida definitivamente. As notas vinculadas a ela serão
+    enviadas para a lixeira e poderão ser restauradas depois; os vínculos com
+    outras categorias serão mantidos.
+</p>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5 card-title mb-2">@Model.Titulo</h2>
+        <p class="mb-0">
+            @if (Model.QuantidadeDeNotas == 0)
+            {
+                <span>Nenhuma nota será enviada para a lixeira.</span>
+            }
+            else if (Model.QuantidadeDeNotas == 1)
+            {
+                <span>1 nota será enviada para a lixeira.</span>
+            }
+            else
+            {
+                <span>@Model.QuantidadeDeNotas notas serão enviadas para a lixeira.</span>
+            }
+        </p>
+    </div>
+</div>
+
+<form asp-action="ConfirmarExclusao" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+    <button type="submit" class="btn btn-danger">Excluir categoria</button>
+    <a class="btn btn-outline-secondary" asp-action="Index">Cancelar</a>
+</form>

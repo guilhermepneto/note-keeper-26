@@ -1,0 +1,48 @@
+@model CategoriasIndexViewModel
+@{
+    ViewData["Title"] = "Categorias";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Categorias</h1>
+    <a class="btn btn-primary" asp-action="Criar">Nova categoria</a>
+</div>
+
+@if (Model.Categorias.Count == 0)
+{
+    <div class="text-center text-muted border rounded p-5">
+        <p class="mb-0">Nenhuma categoria cadastrada. Crie a primeira categoria.</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Notas</th>
+                    <th scope="col" class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (CategoriaDto categoria in Model.Categorias)
+                {
+                    <tr>
+                        <td>@categoria.Titulo</td>
+                        <td>@categoria.QuantidadeDeNotas</td>
+                        <td class="text-end">
+                            <a class="btn btn-sm btn-outline-primary"
+                               asp-action="Editar"
+                               asp-route-id="@categoria.Id">Editar</a>
+
+                            <a class="btn btn-sm btn-outline-danger"
+                               asp-action="Excluir"
+                               asp-route-id="@categoria.Id">Excluir</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

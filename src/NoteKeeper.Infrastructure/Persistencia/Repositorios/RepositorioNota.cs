@@ -19,7 +19,7 @@ public sealed class RepositorioNota : IRepositorioNota, IUnidadeDeTrabalho
         bool incluirExcluidas,
         CancellationToken ct = default)
     {
-        IQueryable<Nota> consulta = _contexto.Notas;
+        IQueryable<Nota> consulta = _contexto.Notas.Include(n => n.Categorias);
 
         if (incluirExcluidas)
         {
@@ -38,6 +38,7 @@ public sealed class RepositorioNota : IRepositorioNota, IUnidadeDeTrabalho
         return await _contexto.Notas
             .IgnoreQueryFilters()
             .AsNoTracking()
+            .Include(n => n.Categorias)
             .AplicarModo(filtro.Modo)
             .OrdenarParaListagem(filtro.Modo)
             .ToListAsync(ct);

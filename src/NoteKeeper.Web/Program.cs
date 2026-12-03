@@ -1,3 +1,4 @@
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Application.Notas;
 using NoteKeeper.Infrastructure;
 
@@ -8,6 +9,7 @@ builder.Services.AddControllersWithViews();
 
 // Registra os casos de uso da camada de aplicação.
 builder.Services.AddScoped<ServicoNota>();
+builder.Services.AddScoped<ServicoCategoria>();
 
 // Registra a composição da camada de infraestrutura.
 builder.Services.AdicionarInfraestrutura(builder.Configuration);

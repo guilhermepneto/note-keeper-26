@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Application.Notas;
 using NoteKeeper.Domain.Comum;
 using NoteKeeper.Web.Models;
@@ -9,10 +10,15 @@ namespace NoteKeeper.Web.Controllers;
 public sealed class NotasController : Controller
 {
     private readonly ServicoNota _servicoNota;
+    private readonly ServicoCategoria _servicoCategoria;
 
-    public NotasController(ServicoNota servicoNota)
+    public NotasController(
+        ServicoNota servicoNota,
+        ServicoCategoria servicoCategoria)
     {
         _servicoNota = servicoNota ?? throw new ArgumentNullException(nameof(servicoNota));
+        _servicoCategoria = servicoCategoria
+            ?? throw new ArgumentNullException(nameof(servicoCategoria));
     }
 
     [HttpGet("")]
@@ -32,12 +38,16 @@ public sealed class NotasController : Controller
     }
 
     [HttpGet("criar")]
-    public IActionResult Criar(string? modo)
+    public async Task<IActionResult> Criar(string? modo, CancellationToken ct)
     {
-        return View(new NotaFormularioViewModel
+        NotaFormularioViewModel modelo = new()
         {
             Modo = ModoListagemDaQuery.Analisar(modo)
-        });
+        };
+
+        await PreencherCategoriasAsync(modelo, ct);
+
+        return View(modelo);
     }
 
     [HttpPost("criar")]
@@ -48,17 +58,23 @@ public sealed class NotasController : Controller
     {
         if (!ModelState.IsValid)
         {
+            await PreencherCategoriasAsync(modelo, ct);
             return View(modelo);
         }
 
         try
         {
             await _servicoNota.CriarAsync(
-                new DadosNota(modelo.Titulo!, modelo.Descricao, modelo.Prioridade),
+                new DadosNota(
+                    modelo.Titulo!,
+                    modelo.Descricao,
+                    modelo.Prioridade,
+                    modelo.CategoriaIds),
                 ct);
         }
         catch (ExcecaoDeDominio excecao)
         {
+            await PreencherCategoriasAsync(modelo, ct);
             ModelState.AddModelError(string.Empty, excecao.Message);
             return View(modelo);
         }
@@ -85,7 +101,9 @@ public sealed class NotasController : Controller
             Titulo = nota.Titulo,
             Descricao = nota.Descricao,
             Prioridade = nota.Prioridade,
-            Modo = ModoListagemDaQuery.Analisar(modo)
+            Modo = ModoListagemDaQuery.Analisar(modo),
+            CategoriaIds = nota.Categorias.Select(c => c.Id).ToList(),
+            CategoriasDisponiveis = await ObterCategoriasDisponiveisAsync(ct)
         });
     }
 
@@ -99,6 +117,7 @@ public sealed class NotasController : Controller
         if (!ModelState.IsValid)
         {
             modelo.Id = id;
+            await PreencherCategoriasAsync(modelo, ct);
             return View(modelo);
         }
 
@@ -108,12 +127,17 @@ public sealed class NotasController : Controller
         {
             atualizou = await _servicoNota.AtualizarAsync(
                 id,
-                new DadosNota(modelo.Titulo!, modelo.Descricao, modelo.Prioridade),
+                new DadosNota(
+                    modelo.Titulo!,
+                    modelo.Descricao,
+                    modelo.Prioridade,
+                    modelo.CategoriaIds),
                 ct);
         }
         catch (ExcecaoDeDominio excecao)
         {
             modelo.Id = id;
+            await PreencherCategoriasAsync(modelo, ct);
             ModelState.AddModelError(string.Empty, excecao.Message);
             return View(modelo);
         }
@@ -208,6 +232,23 @@ public sealed class NotasController : Controller
 
         TempData["Mensagem"] = "Nota excluída definitivamente.";
         return RedirectToAction(nameof(Index), new { modo = "lixeira" });
+    }
+
+    private async Task PreencherCategoriasAsync(
+        NotaFormularioViewModel modelo,
+        CancellationToken ct)
+    {
+        modelo.CategoriasDisponiveis = await ObterCategoriasDisponiveisAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<CategoriaResumoDto>> ObterCategoriasDisponiveisAsync(
+        CancellationToken ct)
+    {
+        IReadOnlyList<CategoriaDto> categorias = await _servicoCategoria.ListarAsync(ct);
+
+        return categorias
+            .Select(categoria => new CategoriaResumoDto(categoria.Id, categoria.Titulo))
+            .ToList();
     }
 
     private static ExclusaoNotaViewModel CriarConfirmacaoDeExclusao(

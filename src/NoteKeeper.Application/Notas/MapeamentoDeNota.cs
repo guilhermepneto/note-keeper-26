@@ -1,3 +1,4 @@
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Domain.Notas;
 
 namespace NoteKeeper.Application.Notas;
@@ -20,6 +21,10 @@ internal static class MapeamentoDeNota
             nota.ExcluidaEm,
             nota.LembreteEm,
             nota.CriadaEm,
-            nota.AtualizadaEm);
+            nota.AtualizadaEm,
+            nota.Categorias
+                .OrderBy(c => c.Titulo, StringComparer.OrdinalIgnoreCase)
+                .Select(c => c.ParaResumoDto())
+                .ToList());
     }
 }

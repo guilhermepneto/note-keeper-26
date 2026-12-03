@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Application.Comum;
 using NoteKeeper.Application.Notas;
 using NoteKeeper.Infrastructure.Persistencia;
@@ -28,6 +29,9 @@ public static class InjecaoDeDependencia
         servicos.AddScoped<RepositorioNota>();
         servicos.AddScoped<IRepositorioNota>(provedor => provedor.GetRequiredService<RepositorioNota>());
         servicos.AddScoped<IUnidadeDeTrabalho>(provedor => provedor.GetRequiredService<RepositorioNota>());
+
+        servicos.AddScoped<RepositorioCategoria>();
+        servicos.AddScoped<IRepositorioCategoria>(provedor => provedor.GetRequiredService<RepositorioCategoria>());
 
         return servicos;
     }

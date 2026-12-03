@@ -22,3 +22,32 @@
     <select asp-for="Prioridade" asp-items="RotulosDePrioridade.Opcoes()" class="form-select"></select>
     <span asp-validation-for="Prioridade" class="text-danger"></span>
 </div>
+
+<div class="mb-3">
+    <span class="form-label d-block">Categorias</span>
+
+    @if (Model.CategoriasDisponiveis.Count == 0)
+    {
+        <p class="text-muted mb-0">
+            Nenhuma categoria cadastrada.
+            <a asp-controller="Categorias" asp-action="Criar">Criar categoria</a>
+        </p>
+    }
+    else
+    {
+        @foreach (CategoriaResumoDto categoria in Model.CategoriasDisponiveis)
+        {
+            string idCheckbox = $"categoria-{categoria.Id}";
+
+            <div class="form-check">
+                <input class="form-check-input"
+                       type="checkbox"
+                       name="CategoriaIds"
+                       value="@categoria.Id"
+                       id="@idCheckbox"
+                       checked="@Model.CategoriaIds.Contains(categoria.Id)" />
+                <label class="form-check-label" for="@idCheckbox">@categoria.Titulo</label>
+            </div>
+        }
+    }
+</div>

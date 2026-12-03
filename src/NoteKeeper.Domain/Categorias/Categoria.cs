@@ -25,15 +25,19 @@ public sealed class Categoria
 
     public ICollection<Nota> Notas { get; private set; } = new List<Nota>();
 
+    public static string NormalizarTitulo(string titulo)
+    {
+        return ValidacaoDeTexto.NormalizarObrigatorio(
+            titulo, "título da categoria", TamanhoMaximoTitulo);
+    }
+
     public static Categoria Criar(string titulo)
     {
-        return new Categoria(
-            ValidacaoDeTexto.NormalizarObrigatorio(titulo, "título da categoria", TamanhoMaximoTitulo));
+        return new Categoria(NormalizarTitulo(titulo));
     }
 
     public void Renomear(string titulo)
     {
-        Titulo = ValidacaoDeTexto.NormalizarObrigatorio(
-            titulo, "título da categoria", TamanhoMaximoTitulo);
+        Titulo = NormalizarTitulo(titulo);
     }
 }

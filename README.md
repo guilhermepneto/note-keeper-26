@@ -9,13 +9,13 @@ Aplicação web de anotações inspirada no Google Keep, de uso individual e sem
 | 0 | Fundação | Concluída |
 | 1 | Domínio e persistência | Concluída |
 | 2 | Notas e lixeira | Concluída |
-| 3 | Categorias e vínculo N:N | Planejada |
+| 3 | Categorias e vínculo N:N | Concluída |
 | 4 | Filtro por categoria | Planejada |
 | 5 | Busca, fixação e arquivamento | Planejada |
 | 6 | Cores e lembretes | Planejada |
 | 7 | Consolidação | Planejada |
 
-A Fase 2 entrega o CRUD de notas com título, descrição e prioridade, além da lixeira reversível (excluir, restaurar e excluir definitivamente). As categorias, o filtro por categoria, a busca, a fixação, o arquivamento pela interface, as cores e os lembretes continuam fora desta fase.
+A Fase 3 entrega o CRUD de categorias e o vínculo N:N com notas. O filtro por categoria, a busca, a fixação, o arquivamento pela interface, as cores e os lembretes continuam fora desta fase.
 
 ## Stack
 
@@ -42,14 +42,16 @@ src/
     Notas/                    Nota, Prioridade e CorNota
   NoteKeeper.Application/     Casos de uso, DTOs e interfaces
     Comum/                    IUnidadeDeTrabalho
+    Categorias/               ServicoCategoria, IRepositorioCategoria, DTOs e mapeamento
     Notas/                    ServicoNota, IRepositorioNota, DTOs e filtros
   NoteKeeper.Infrastructure/  EF Core, configurações, migrations e repositórios
     Persistencia/             ContextoNoteKeeper e configurações
-    Persistencia/Repositorios/ RepositorioNota
+    Persistencia/Repositorios/ RepositorioNota e RepositorioCategoria
   NoteKeeper.Web/             Controllers, ViewModels e Views Razor
-    Controllers/              NotasController e HomeController
+    Controllers/              NotasController, CategoriasController e HomeController
     Models/                   ViewModels e helpers de apresentação
     Views/Notas/              Index, Criar, Editar, Excluir, ExcluirDefinitivamente e partials
+    Views/Categorias/         Index, Criar, Editar, Excluir e partial
 tests/
   NoteKeeper.Domain.Tests/
   NoteKeeper.Application.Tests/
@@ -68,7 +70,7 @@ tests/
   - Prioridade e cor obrigatórias, com valores padrão `Media` e `Padrao`.
   - Título da categoria obrigatório, com `Trim`, entre 1 e 60 caracteres.
   - Lembrete normalizado para UTC.
-- Vínculo e desvínculo de categorias em uma nota, sem duplicidade.
+- Vínculo e desvínculo de categorias em uma nota, sem duplicidade, incluindo a substituição da seleção completa em uma edição.
 
 ### Persistência
 
@@ -82,27 +84,33 @@ tests/
 - Filtro global `Excluida == false` para notas.
 - `CriadaEm`/`AtualizadaEm` preenchidas em UTC no `SaveChanges`.
 - Migration inicial versionada em `src/NoteKeeper.Infrastructure/Persistencia/Migrations`.
-- `RepositorioNota` com `IgnoreQueryFilters` nos modos que precisam de notas excluídas/arquivadas, projeção de listagem ordenada e implementação de `IUnidadeDeTrabalho` na mesma instância `Scoped`.
+- `RepositorioNota` com `IgnoreQueryFilters` nos modos que precisam de notas excluídas/arquivadas, projeção de listagem ordenada, `Include` das categorias e implementação de `IUnidadeDeTrabalho` na mesma instância `Scoped`.
+- `RepositorioCategoria` com listagem ordenada e contagem de notas não excluídas, consultas para edição e exclusão, validação de título e remoção.
 
 ### Aplicação
 
 - `ServicoNota` com os casos de uso de listar, obter para edição, criar, atualizar, enviar para lixeira, restaurar e excluir definitivamente.
 - `ModoListagem` (Ativas, Arquivadas, Lixeira), `FiltroNota`, `DadosNota` e `NotaDto`.
+- `DadosNota` e `NotaDto` transportam as categorias; IDs inexistentes são rejeitados com `ExcecaoDeDominio`.
+- `ServicoCategoria` com listar, obter para edição, obter para exclusão, criar, atualizar e excluir, com unicidade case-insensitive do título validada na Application (DTA-04).
+- Exclusão de categoria (RN-07): a categoria é removida definitivamente e as notas não excluídas vinculadas são enviadas para a lixeira, preservando os vínculos com outras categorias.
 - Extensões `AplicarModo` e `OrdenarParaListagem` sobre `IQueryable<Nota>`, reutilizadas pelo repositório.
-- `IRepositorioNota` e `IUnidadeDeTrabalho` como portas da camada de aplicação.
+- `IRepositorioNota`, `IRepositorioCategoria` e `IUnidadeDeTrabalho` como portas da camada de aplicação.
 
 ### Web
 
 - `NotasController` em `/notas` com listagem por modo, criação, edição, exclusão, restauração e exclusão definitiva (POST/Redirect/Get e `TempData`).
 - Exclusões em páginas de confirmação dedicadas (`Excluir` e `ExcluirDefinitivamente`), no mesmo padrão de criação e edição: o GET mostra os dados da nota e o POST confirma a ação.
 - `HomeController.Index` redireciona para `/notas`; a rota padrão continua no `Home`.
-- Telas `Index`, `Criar` e `Editar` em pt-BR, com partial `_FormularioNota`, validação client/server e confirmação nas ações destrutivas.
-- Navegação Notas/Arquivadas/Lixeira no layout.
+- `CategoriasController` em `/categorias` com listagem, criação, edição e exclusão em página de confirmação (POST/Redirect/Get e `TempData`).
+- Telas `Index`, `Criar` e `Editar` em pt-BR, com partials `_FormularioNota` e `_FormularioCategoria`, validação client/server e confirmação nas ações destrutivas.
+- O formulário de nota permite marcar zero, uma ou várias categorias; os cards exibem badges com as categorias em todos os modos.
+- Navegação Notas/Arquivadas/Lixeira/Categorias no layout.
 
 ### Testes
 
-- 35 testes de domínio cobrindo RN-01, RN-02, RN-03, o formato do título de categoria (RN-04) e as transições de lixeira/arquivamento.
-- 19 testes de aplicação cobrindo filtros de listagem (RN-05), criação, atualização preservando cor/lembrete, exclusão lógica idempotente, restauração, consulta para a lixeira e exclusão definitiva (RN-06).
+- 39 testes de domínio cobrindo RN-01, RN-02, RN-03, o formato do título de categoria (RN-04), a substituição de categorias na nota e as transições de lixeira/arquivamento.
+- 38 testes de aplicação cobrindo filtros de listagem (RN-05), criação, atualização preservando cor/lembrete, exclusão lógica idempotente, restauração, consulta para a lixeira, exclusão definitiva (RN-06), CRUD de categorias e exclusão com envio das notas para a lixeira (RN-07).
 
 ## Pré-requisitos
 
@@ -147,6 +155,10 @@ Perfis disponíveis:
 | `/notas/{id}/excluir` | GET/POST | Página de confirmação e envio da nota para a lixeira |
 | `/notas/{id}/restaurar` | POST | Restaura a nota da lixeira |
 | `/notas/{id}/excluir-definitivamente` | GET/POST | Página de confirmação e remoção definitiva da nota |
+| `/categorias` | GET | Lista categorias com a quantidade de notas |
+| `/categorias/criar` | GET/POST | Formulário e criação de categoria |
+| `/categorias/{id}/editar` | GET/POST | Formulário e atualização de categoria |
+| `/categorias/{id}/excluir` | GET/POST | Página de confirmação e exclusão da categoria, enviando as notas vinculadas para a lixeira |
 
 Modo ausente ou inválido na query string cai em `Ativas`. As ações de escrita usam POST/Redirect/Get com `TempData` para as mensagens.
 

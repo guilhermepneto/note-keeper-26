@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Application.Notas;
 using NoteKeeper.Domain.Notas;
 
@@ -26,4 +27,9 @@ public sealed class NotaFormularioViewModel
     public Prioridade Prioridade { get; set; } = Prioridade.Media;
 
     public ModoListagem Modo { get; set; } = ModoListagem.Ativas;
+
+    public List<Guid> CategoriaIds { get; set; } = new();
+
+    public IReadOnlyList<CategoriaResumoDto> CategoriasDisponiveis { get; set; } =
+        Array.Empty<CategoriaResumoDto>();
 }

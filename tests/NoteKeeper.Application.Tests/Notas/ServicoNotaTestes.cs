@@ -1,5 +1,7 @@
 using NoteKeeper.Application.Notas;
+using NoteKeeper.Application.Tests.Categorias;
 using NoteKeeper.Domain.Comum;
+using NoteKeeper.Domain.Categorias;
 using NoteKeeper.Domain.Notas;
 
 namespace NoteKeeper.Application.Tests.Notas;
@@ -8,6 +10,7 @@ namespace NoteKeeper.Application.Tests.Notas;
 public sealed class ServicoNotaTestes
 {
     private RepositorioNotaFake _repositorio = null!;
+    private RepositorioCategoriaFake _repositorioCategoria = null!;
     private UnidadeDeTrabalhoFake _unidadeDeTrabalho = null!;
     private ServicoNota _servico = null!;
 
@@ -15,8 +18,9 @@ public sealed class ServicoNotaTestes
     public void Inicializar()
     {
         _repositorio = new RepositorioNotaFake();
+        _repositorioCategoria = new RepositorioCategoriaFake();
         _unidadeDeTrabalho = new UnidadeDeTrabalhoFake();
-        _servico = new ServicoNota(_repositorio, _unidadeDeTrabalho);
+        _servico = new ServicoNota(_repositorio, _repositorioCategoria, _unidadeDeTrabalho);
     }
 
     [TestMethod]
@@ -225,5 +229,140 @@ public sealed class ServicoNotaTestes
 
         Assert.AreEqual(1, notas.Count);
         Assert.AreEqual(ativa.Id, notas[0].Id);
+    }
+
+    [TestMethod]
+    public async Task CriarAsync_ComCategorias_DeveVincularTodas()
+    {
+        Categoria trabalho = Categoria.Criar("Trabalho");
+        Categoria pessoal = Categoria.Criar("Pessoal");
+        _repositorioCategoria.Categorias.AddRange(new[] { trabalho, pessoal });
+
+        await _servico.CriarAsync(
+            new DadosNota(
+                "Nota",
+                null,
+                Prioridade.Media,
+                new[] { trabalho.Id, pessoal.Id }));
+
+        Nota nota = _repositorio.Notas.Single();
+        CollectionAssert.AreEquivalent(
+            new[] { trabalho.Id, pessoal.Id },
+            nota.Categorias.Select(c => c.Id).ToList());
+        Assert.AreEqual(1, _unidadeDeTrabalho.Salvamentos);
+    }
+
+    [TestMethod]
+    public async Task CriarAsync_ComCategoriaInexistente_DeveLancarExcecao()
+    {
+        await Assert.ThrowsExactlyAsync<ExcecaoDeDominio>(
+            () => _servico.CriarAsync(
+                new DadosNota(
+                    "Nota",
+                    null,
+                    Prioridade.Media,
+                    new[] { Guid.NewGuid() })));
+
+        Assert.AreEqual(0, _repositorio.Notas.Count);
+        Assert.AreEqual(0, _unidadeDeTrabalho.Salvamentos);
+    }
+
+    [TestMethod]
+    public async Task AtualizarAsync_DeveSubstituirCategorias()
+    {
+        Categoria trabalho = Categoria.Criar("Trabalho");
+        Categoria pessoal = Categoria.Criar("Pessoal");
+        Categoria estudos = Categoria.Criar("Estudos");
+        _repositorioCategoria.Categorias.AddRange(new[] { trabalho, pessoal, estudos });
+
+        Nota nota = Nota.Criar("Nota");
+        nota.AdicionarCategoria(trabalho);
+        _repositorio.Notas.Add(nota);
+
+        bool atualizou = await _servico.AtualizarAsync(
+            nota.Id,
+            new DadosNota(
+                "Nota",
+                null,
+                Prioridade.Media,
+                new[] { pessoal.Id, estudos.Id }));
+
+        Assert.IsTrue(atualizou);
+        CollectionAssert.AreEquivalent(
+            new[] { pessoal.Id, estudos.Id },
+            nota.Categorias.Select(c => c.Id).ToList());
+        Assert.IsFalse(nota.Categorias.Any(c => c.Id == trabalho.Id));
+    }
+
+    [TestMethod]
+    public async Task AtualizarAsync_SemCategorias_DeveDesvincularTodas()
+    {
+        Categoria trabalho = Categoria.Criar("Trabalho");
+        _repositorioCategoria.Categorias.Add(trabalho);
+
+        Nota nota = Nota.Criar("Nota");
+        nota.AdicionarCategoria(trabalho);
+        _repositorio.Notas.Add(nota);
+
+        bool atualizou = await _servico.AtualizarAsync(
+            nota.Id,
+            new DadosNota("Nota", null, Prioridade.Media, Array.Empty<Guid>()));
+
+        Assert.IsTrue(atualizou);
+        Assert.AreEqual(0, nota.Categorias.Count);
+    }
+
+    [TestMethod]
+    public async Task AtualizarAsync_ComCategoriaInexistente_NaoDeveAlterarNota()
+    {
+        Nota nota = Nota.Criar("Original");
+        _repositorio.Notas.Add(nota);
+
+        await Assert.ThrowsExactlyAsync<ExcecaoDeDominio>(
+            () => _servico.AtualizarAsync(
+                nota.Id,
+                new DadosNota(
+                    "Alterada",
+                    null,
+                    Prioridade.Alta,
+                    new[] { Guid.NewGuid() })));
+
+        Assert.AreEqual("Original", nota.Titulo);
+        Assert.AreEqual(0, _unidadeDeTrabalho.Salvamentos);
+    }
+
+    [TestMethod]
+    public async Task ObterParaEdicaoAsync_DeveMapearCategoriasOrdenadas()
+    {
+        Categoria trabalho = Categoria.Criar("Trabalho");
+        Categoria estudos = Categoria.Criar("Estudos");
+
+        Nota nota = Nota.Criar("Nota");
+        nota.AdicionarCategoria(trabalho);
+        nota.AdicionarCategoria(estudos);
+        _repositorio.Notas.Add(nota);
+
+        NotaDto? dto = await _servico.ObterParaEdicaoAsync(nota.Id);
+
+        Assert.IsNotNull(dto);
+        CollectionAssert.AreEqual(
+            new[] { "Estudos", "Trabalho" },
+            dto!.Categorias.Select(c => c.Titulo).ToList());
+    }
+
+    [TestMethod]
+    public async Task ListarAsync_DeveMapearCategoriasNoDto()
+    {
+        Categoria categoria = Categoria.Criar("Trabalho");
+
+        Nota nota = Nota.Criar("Nota");
+        nota.AdicionarCategoria(categoria);
+        _repositorio.Notas.Add(nota);
+
+        IReadOnlyList<NotaDto> notas = await _servico.ListarAsync(new FiltroNota());
+
+        Assert.AreEqual(1, notas.Count);
+        Assert.AreEqual(1, notas[0].Categorias.Count);
+        Assert.AreEqual("Trabalho", notas[0].Categorias[0].Titulo);
     }
 }

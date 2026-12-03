@@ -1,4 +1,6 @@
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Application.Comum;
+using NoteKeeper.Domain.Categorias;
 using NoteKeeper.Domain.Comum;
 using NoteKeeper.Domain.Notas;
 
@@ -7,11 +9,16 @@ namespace NoteKeeper.Application.Notas;
 public sealed class ServicoNota
 {
     private readonly IRepositorioNota _repositorio;
+    private readonly IRepositorioCategoria _repositorioCategoria;
     private readonly IUnidadeDeTrabalho _unidadeDeTrabalho;
 
-    public ServicoNota(IRepositorioNota repositorio, IUnidadeDeTrabalho unidadeDeTrabalho)
+    public ServicoNota(
+        IRepositorioNota repositorio,
+        IRepositorioCategoria repositorioCategoria,
+        IUnidadeDeTrabalho unidadeDeTrabalho)
     {
         _repositorio = repositorio ?? throw new ArgumentNullException(nameof(repositorio));
+        _repositorioCategoria = repositorioCategoria ?? throw new ArgumentNullException(nameof(repositorioCategoria));
         _unidadeDeTrabalho = unidadeDeTrabalho ?? throw new ArgumentNullException(nameof(unidadeDeTrabalho));
     }
 
@@ -50,6 +57,9 @@ public sealed class ServicoNota
         ArgumentNullException.ThrowIfNull(dados);
 
         Nota nota = Nota.Criar(dados.Titulo, dados.Descricao, dados.Prioridade);
+        IReadOnlyList<Categoria> categorias = await ResolverCategoriasAsync(dados.CategoriaIds, ct);
+
+        nota.DefinirCategorias(categorias);
 
         await _repositorio.AdicionarAsync(nota, ct);
         await _unidadeDeTrabalho.SalvarAlteracoesAsync(ct);
@@ -71,7 +81,10 @@ public sealed class ServicoNota
             return false;
         }
 
+        IReadOnlyList<Categoria> categorias = await ResolverCategoriasAsync(dados.CategoriaIds, ct);
+
         nota.Atualizar(dados.Titulo, dados.Descricao, dados.Prioridade, nota.Cor, nota.LembreteEm);
+        nota.DefinirCategorias(categorias);
         await _unidadeDeTrabalho.SalvarAlteracoesAsync(ct);
 
         return true;
@@ -126,5 +139,27 @@ public sealed class ServicoNota
         await _unidadeDeTrabalho.SalvarAlteracoesAsync(ct);
 
         return true;
+    }
+
+    private async Task<IReadOnlyList<Categoria>> ResolverCategoriasAsync(
+        IReadOnlyCollection<Guid>? categoriaIds,
+        CancellationToken ct)
+    {
+        if (categoriaIds is null || categoriaIds.Count == 0)
+        {
+            return Array.Empty<Categoria>();
+        }
+
+        Guid[] ids = categoriaIds.Distinct().ToArray();
+
+        IReadOnlyList<Categoria> categorias = await _repositorioCategoria.ListarPorIdsAsync(ids, ct);
+
+        if (categorias.Count != ids.Length)
+        {
+            throw new ExcecaoDeDominio(
+                "Uma ou mais categorias selecionadas não existem.");
+        }
+
+        return categorias;
     }
 }

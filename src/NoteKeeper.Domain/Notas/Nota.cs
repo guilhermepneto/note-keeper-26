@@ -122,6 +122,18 @@ public sealed class Nota
         }
     }
 
+    public void DefinirCategorias(IEnumerable<Categoria> categorias)
+    {
+        ArgumentNullException.ThrowIfNull(categorias);
+
+        Categorias.Clear();
+
+        foreach (Categoria categoria in categorias)
+        {
+            AdicionarCategoria(categoria);
+        }
+    }
+
     public void Arquivar()
     {
         Arquivada = true;

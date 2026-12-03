@@ -1,3 +1,4 @@
+using NoteKeeper.Application.Categorias;
 using NoteKeeper.Domain.Notas;
 
 namespace NoteKeeper.Application.Notas;
@@ -14,4 +15,5 @@ public sealed record NotaDto(
     DateTime? ExcluidaEm,
     DateTime? LembreteEm,
     DateTime CriadaEm,
-    DateTime? AtualizadaEm);
+    DateTime? AtualizadaEm,
+    IReadOnlyList<CategoriaResumoDto> Categorias);
