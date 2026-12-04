@@ -9,86 +9,122 @@
         _ => "Notas"
     };
 
-    string mensagemVazia = Model.Modo switch
-    {
-        ModoListagem.Arquivadas => "Nenhuma nota arquivada.",
-        ModoListagem.Lixeira => "A lixeira está vazia.",
-        _ => "Nenhuma nota ativa. Crie a primeira nota."
-    };
-}
+    string mensagemVazia;
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">@titulo</h1>
-    @if (Model.Modo == ModoListagem.Ativas)
+    if (Model.Filtro.SemCategoria)
     {
-        <a class="btn btn-primary" asp-action="Criar" asp-route-modo="ativas">Nova nota</a>
-    }
-</div>
-
-@if (Model.Notas.Count == 0)
-{
-    <div class="text-center text-muted border rounded p-5">
-        <p class="mb-0">@mensagemVazia</p>
-    </div>
-}
-else
-{
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
-        @foreach (NotaDto nota in Model.Notas)
+        mensagemVazia = Model.Modo switch
         {
-            <div class="col">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start gap-2">
-                            <h2 class="h5 card-title mb-2">@nota.Titulo</h2>
-                            <span class="badge text-bg-secondary">@RotulosDePrioridade.Obter(nota.Prioridade)</span>
-                        </div>
-                        @if (!string.IsNullOrWhiteSpace(nota.Descricao))
-                        {
-                            <p class="card-text" style="white-space: pre-line;">@nota.Descricao</p>
-                        }
-                        @if (nota.Categorias.Count > 0)
-                        {
-                            <div class="d-flex flex-wrap gap-1 mb-2">
-                                @foreach (CategoriaResumoDto categoria in nota.Categorias)
-                                {
-                                    <span class="badge text-bg-light border">@categoria.Titulo</span>
-                                }
-                            </div>
-                        }
-                        @if (Model.Modo == ModoListagem.Lixeira && nota.ExcluidaEm is not null)
-                        {
-                            <p class="text-muted small mb-0">
-                                Excluída em @DateTime.SpecifyKind(nota.ExcluidaEm.Value, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                            </p>
-                        }
-                    </div>
-                    <div class="card-footer d-flex flex-wrap gap-2">
-                        @if (Model.Modo == ModoListagem.Ativas)
-                        {
-                            <a class="btn btn-sm btn-outline-primary"
-                               asp-action="Editar"
-                               asp-route-id="@nota.Id"
-                               asp-route-modo="ativas">Editar</a>
+            ModoListagem.Arquivadas => "Nenhuma nota arquivada sem categoria.",
+            ModoListagem.Lixeira => "Nenhuma nota na lixeira sem categoria.",
+            _ => "Nenhuma nota ativa sem categoria."
+        };
+    }
+    else if (Model.Filtro.CategoriaId is not null)
+    {
+        mensagemVazia = Model.Modo switch
+        {
+            ModoListagem.Arquivadas => "Nenhuma nota arquivada nesta categoria.",
+            ModoListagem.Lixeira => "Nenhuma nota na lixeira desta categoria.",
+            _ => "Nenhuma nota ativa nesta categoria."
+        };
+    }
+    else
+    {
+        mensagemVazia = Model.Modo switch
+        {
+            ModoListagem.Arquivadas => "Nenhuma nota arquivada.",
+            ModoListagem.Lixeira => "A lixeira está vazia.",
+            _ => "Nenhuma nota ativa. Crie a primeira nota."
+        };
+    }
+}
 
-                            <a class="btn btn-sm btn-outline-danger"
-                               asp-action="Excluir"
-                               asp-route-id="@nota.Id"
-                               asp-route-modo="ativas">Excluir</a>
-                        }
-                        else if (Model.Modo == ModoListagem.Lixeira)
-                        {
-                            <form asp-action="Restaurar" asp-route-id="@nota.Id" method="post">
-                                <button type="submit" class="btn btn-sm btn-outline-success">Restaurar</button>
-                            </form>
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <partial name="_SidebarCategorias" model="Model" />
+    </aside>
 
-                            <a class="btn btn-sm btn-outline-danger"
-                               asp-action="ExcluirDefinitivamente"
-                               asp-route-id="@nota.Id">Excluir definitivamente</a>
-                        }
-                    </div>
-                </div>
+    <section class="col-lg-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h1 class="h3 mb-0">@titulo</h1>
+            @if (Model.Modo == ModoListagem.Ativas)
+            {
+                <a class="btn btn-primary"
+                   asp-action="Criar"
+                   asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro)">Nova nota</a>
+            }
+        </div>
+
+        @if (Model.Notas.Count == 0)
+        {
+            <div class="text-center text-muted border rounded p-5">
+                <p class="mb-0">@mensagemVazia</p>
             </div>
         }
-    </div>
-}
+        else
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
+                @foreach (NotaDto nota in Model.Notas)
+                {
+                    <div class="col">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <h2 class="h5 card-title mb-2">@nota.Titulo</h2>
+                                    <span class="badge text-bg-secondary">@RotulosDePrioridade.Obter(nota.Prioridade)</span>
+                                </div>
+                                @if (!string.IsNullOrWhiteSpace(nota.Descricao))
+                                {
+                                    <p class="card-text" style="white-space: pre-line;">@nota.Descricao</p>
+                                }
+                                @if (nota.Categorias.Count > 0)
+                                {
+                                    <div class="d-flex flex-wrap gap-1 mb-2">
+                                        @foreach (CategoriaResumoDto categoria in nota.Categorias)
+                                        {
+                                            <span class="badge text-bg-light border">@categoria.Titulo</span>
+                                        }
+                                    </div>
+                                }
+                                @if (Model.Modo == ModoListagem.Lixeira && nota.ExcluidaEm is not null)
+                                {
+                                    <p class="text-muted small mb-0">
+                                        Excluída em @DateTime.SpecifyKind(nota.ExcluidaEm.Value, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    </p>
+                                }
+                            </div>
+                            <div class="card-footer d-flex flex-wrap gap-2">
+                                @if (Model.Modo == ModoListagem.Ativas)
+                                {
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       asp-action="Editar"
+                                       asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro, nota.Id)">Editar</a>
+
+                                    <a class="btn btn-sm btn-outline-danger"
+                                       asp-action="Excluir"
+                                       asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro, nota.Id)">Excluir</a>
+                                }
+                                else if (Model.Modo == ModoListagem.Lixeira)
+                                {
+                                    <form asp-action="Restaurar" asp-route-id="@nota.Id" method="post">
+                                        @foreach (KeyValuePair<string, string> valor in FiltroDeNotasDaQuery.ParaRota(Model.Filtro))
+                                        {
+                                            <input type="hidden" name="@valor.Key" value="@valor.Value" />
+                                        }
+
+                                        <button type="submit" class="btn btn-sm btn-outline-success">Restaurar</button>
+                                    </form>
+
+                                    <a class="btn btn-sm btn-outline-danger"
+                                       asp-action="ExcluirDefinitivamente"
+                                       asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro, nota.Id)">Excluir definitivamente</a>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+</div>

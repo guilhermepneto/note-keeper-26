@@ -14,7 +14,7 @@
                 <button type="submit" class="btn btn-primary">Salvar</button>
                 <a class="btn btn-outline-secondary"
                    asp-action="Index"
-                   asp-route-modo="@ModoListagemDaQuery.NomeDoModo(Model.Modo)">Cancelar</a>
+                   asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro)">Cancelar</a>
             </div>
         </form>
     </div>

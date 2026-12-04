@@ -28,6 +28,17 @@ public sealed class NotaFormularioViewModel
 
     public ModoListagem Modo { get; set; } = ModoListagem.Ativas;
 
+    public Guid? CategoriaIdFiltro { get; set; }
+
+    public bool SemCategoria { get; set; }
+
+    public FiltroNota Filtro => new()
+    {
+        Modo = Modo,
+        CategoriaId = CategoriaIdFiltro,
+        SemCategoria = SemCategoria
+    };
+
     public List<Guid> CategoriaIds { get; set; } = new();
 
     public IReadOnlyList<CategoriaResumoDto> CategoriasDisponiveis { get; set; } =

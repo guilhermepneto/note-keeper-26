@@ -22,32 +22,54 @@ public sealed class NotasController : Controller
     }
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? modo, CancellationToken ct)
+    public async Task<IActionResult> Index(
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
-        ModoListagem modoListagem = ModoListagemDaQuery.Analisar(modo);
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
 
-        IReadOnlyList<NotaDto> notas = await _servicoNota.ListarAsync(
-            new FiltroNota { Modo = modoListagem },
-            ct);
+        FiltroNota filtro = FiltroDeNotasDaQuery.Analisar(
+            modo,
+            categoriaId,
+            semCategoria,
+            categorias);
+
+        IReadOnlyList<NotaDto> notas = await _servicoNota.ListarAsync(filtro, ct);
 
         return View(new NotasIndexViewModel
         {
-            Modo = modoListagem,
+            Filtro = filtro,
+            Categorias = categorias,
             Notas = notas
         });
     }
 
     [HttpGet("criar")]
-    public async Task<IActionResult> Criar(string? modo, CancellationToken ct)
+    public async Task<IActionResult> Criar(
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
-        NotaFormularioViewModel modelo = new()
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
+
+        FiltroNota filtro = FiltroDeNotasDaQuery.Analisar(
+            modo,
+            categoriaId,
+            semCategoria,
+            categorias);
+
+        return View(new NotaFormularioViewModel
         {
-            Modo = ModoListagemDaQuery.Analisar(modo)
-        };
-
-        await PreencherCategoriasAsync(modelo, ct);
-
-        return View(modelo);
+            Modo = filtro.Modo,
+            CategoriaIdFiltro = filtro.CategoriaId,
+            SemCategoria = filtro.SemCategoria,
+            CategoriasDisponiveis = categorias
+        });
     }
 
     [HttpPost("criar")]
@@ -56,9 +78,10 @@ public sealed class NotasController : Controller
         NotaFormularioViewModel modelo,
         CancellationToken ct)
     {
+        FiltroNota filtro = await PrepararFormularioAsync(modelo, ct);
+
         if (!ModelState.IsValid)
         {
-            await PreencherCategoriasAsync(modelo, ct);
             return View(modelo);
         }
 
@@ -74,19 +97,21 @@ public sealed class NotasController : Controller
         }
         catch (ExcecaoDeDominio excecao)
         {
-            await PreencherCategoriasAsync(modelo, ct);
             ModelState.AddModelError(string.Empty, excecao.Message);
             return View(modelo);
         }
 
         TempData["Mensagem"] = "Nota criada com sucesso.";
-        return RedirectToAction(
-            nameof(Index),
-            new { modo = ModoListagemDaQuery.NomeDoModo(modelo.Modo) });
+        return RedirecionarParaListagem(filtro);
     }
 
     [HttpGet("{id:guid}/editar")]
-    public async Task<IActionResult> Editar(Guid id, string? modo, CancellationToken ct)
+    public async Task<IActionResult> Editar(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         NotaDto? nota = await _servicoNota.ObterParaEdicaoAsync(id, ct);
 
@@ -95,15 +120,26 @@ public sealed class NotasController : Controller
             return NotFound();
         }
 
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
+
+        FiltroNota filtro = FiltroDeNotasDaQuery.Analisar(
+            modo,
+            categoriaId,
+            semCategoria,
+            categorias);
+
         return View(new NotaFormularioViewModel
         {
             Id = nota.Id,
             Titulo = nota.Titulo,
             Descricao = nota.Descricao,
             Prioridade = nota.Prioridade,
-            Modo = ModoListagemDaQuery.Analisar(modo),
+            Modo = filtro.Modo,
+            CategoriaIdFiltro = filtro.CategoriaId,
+            SemCategoria = filtro.SemCategoria,
             CategoriaIds = nota.Categorias.Select(c => c.Id).ToList(),
-            CategoriasDisponiveis = await ObterCategoriasDisponiveisAsync(ct)
+            CategoriasDisponiveis = categorias
         });
     }
 
@@ -114,10 +150,11 @@ public sealed class NotasController : Controller
         NotaFormularioViewModel modelo,
         CancellationToken ct)
     {
+        FiltroNota filtro = await PrepararFormularioAsync(modelo, ct);
+
         if (!ModelState.IsValid)
         {
             modelo.Id = id;
-            await PreencherCategoriasAsync(modelo, ct);
             return View(modelo);
         }
 
@@ -137,7 +174,6 @@ public sealed class NotasController : Controller
         catch (ExcecaoDeDominio excecao)
         {
             modelo.Id = id;
-            await PreencherCategoriasAsync(modelo, ct);
             ModelState.AddModelError(string.Empty, excecao.Message);
             return View(modelo);
         }
@@ -148,13 +184,16 @@ public sealed class NotasController : Controller
         }
 
         TempData["Mensagem"] = "Nota atualizada com sucesso.";
-        return RedirectToAction(
-            nameof(Index),
-            new { modo = ModoListagemDaQuery.NomeDoModo(modelo.Modo) });
+        return RedirecionarParaListagem(filtro);
     }
 
     [HttpGet("{id:guid}/excluir")]
-    public async Task<IActionResult> Excluir(Guid id, string? modo, CancellationToken ct)
+    public async Task<IActionResult> Excluir(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         NotaDto? nota = await _servicoNota.ObterParaEdicaoAsync(id, ct);
 
@@ -163,14 +202,26 @@ public sealed class NotasController : Controller
             return NotFound();
         }
 
-        return View(CriarConfirmacaoDeExclusao(
-            nota,
-            ModoListagemDaQuery.Analisar(modo)));
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
+
+        FiltroNota filtro = FiltroDeNotasDaQuery.Analisar(
+            modo,
+            categoriaId,
+            semCategoria,
+            categorias);
+
+        return View(CriarConfirmacaoDeExclusao(nota, filtro));
     }
 
     [HttpPost("{id:guid}/excluir")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmarExclusao(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ConfirmarExclusao(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         bool excluiu = await _servicoNota.EnviarParaLixeiraAsync(id, ct);
 
@@ -179,13 +230,24 @@ public sealed class NotasController : Controller
             return NotFound();
         }
 
+        FiltroNota filtro = await ObterFiltroAsync(
+            modo,
+            categoriaId,
+            semCategoria,
+            ct);
+
         TempData["Mensagem"] = "Nota enviada para a lixeira.";
-        return RedirectToAction(nameof(Index), new { modo = "ativas" });
+        return RedirecionarParaListagem(filtro);
     }
 
     [HttpPost("{id:guid}/restaurar")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Restaurar(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Restaurar(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         bool restaurou = await _servicoNota.RestaurarAsync(id, ct);
 
@@ -194,12 +256,23 @@ public sealed class NotasController : Controller
             return NotFound();
         }
 
+        FiltroNota filtro = await ObterFiltroAsync(
+            modo,
+            categoriaId,
+            semCategoria,
+            ct);
+
         TempData["Mensagem"] = "Nota restaurada.";
-        return RedirectToAction(nameof(Index), new { modo = "lixeira" });
+        return RedirecionarParaListagem(filtro with { Modo = ModoListagem.Lixeira });
     }
 
     [HttpGet("{id:guid}/excluir-definitivamente")]
-    public async Task<IActionResult> ExcluirDefinitivamente(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ExcluirDefinitivamente(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         NotaDto? nota = await _servicoNota.ObterDaLixeiraAsync(id, ct);
 
@@ -208,12 +281,25 @@ public sealed class NotasController : Controller
             return NotFound();
         }
 
-        return View(CriarConfirmacaoDeExclusao(nota, ModoListagem.Lixeira));
+        FiltroNota filtro = await ObterFiltroAsync(
+            modo,
+            categoriaId,
+            semCategoria,
+            ct);
+
+        return View(CriarConfirmacaoDeExclusao(
+            nota,
+            filtro with { Modo = ModoListagem.Lixeira }));
     }
 
     [HttpPost("{id:guid}/excluir-definitivamente")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> ConfirmarExclusaoDefinitiva(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ConfirmarExclusaoDefinitiva(
+        Guid id,
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
     {
         try
         {
@@ -227,18 +313,65 @@ public sealed class NotasController : Controller
         catch (ExcecaoDeDominio excecao)
         {
             TempData["Erro"] = excecao.Message;
-            return RedirectToAction(nameof(Index), new { modo = "lixeira" });
+
+            FiltroNota filtroErro = await ObterFiltroAsync(
+                modo,
+                categoriaId,
+                semCategoria,
+                ct);
+
+            return RedirecionarParaListagem(
+                filtroErro with { Modo = ModoListagem.Lixeira });
         }
 
+        FiltroNota filtro = await ObterFiltroAsync(
+            modo,
+            categoriaId,
+            semCategoria,
+            ct);
+
         TempData["Mensagem"] = "Nota excluída definitivamente.";
-        return RedirectToAction(nameof(Index), new { modo = "lixeira" });
+        return RedirecionarParaListagem(
+            filtro with { Modo = ModoListagem.Lixeira });
     }
 
-    private async Task PreencherCategoriasAsync(
+    private async Task<FiltroNota> PrepararFormularioAsync(
         NotaFormularioViewModel modelo,
         CancellationToken ct)
     {
-        modelo.CategoriasDisponiveis = await ObterCategoriasDisponiveisAsync(ct);
+        ArgumentNullException.ThrowIfNull(modelo);
+
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
+
+        FiltroNota filtro = FiltroDeNotasDaQuery.Analisar(
+            modelo.Modo,
+            modelo.CategoriaIdFiltro,
+            modelo.SemCategoria,
+            categorias);
+
+        modelo.Modo = filtro.Modo;
+        modelo.CategoriaIdFiltro = filtro.CategoriaId;
+        modelo.SemCategoria = filtro.SemCategoria;
+        modelo.CategoriasDisponiveis = categorias;
+
+        return filtro;
+    }
+
+    private async Task<FiltroNota> ObterFiltroAsync(
+        string? modo,
+        string? categoriaId,
+        bool? semCategoria,
+        CancellationToken ct)
+    {
+        IReadOnlyList<CategoriaResumoDto> categorias =
+            await ObterCategoriasDisponiveisAsync(ct);
+
+        return FiltroDeNotasDaQuery.Analisar(
+            modo,
+            categoriaId,
+            semCategoria,
+            categorias);
     }
 
     private async Task<IReadOnlyList<CategoriaResumoDto>> ObterCategoriasDisponiveisAsync(
@@ -251,9 +384,16 @@ public sealed class NotasController : Controller
             .ToList();
     }
 
+    private RedirectToActionResult RedirecionarParaListagem(FiltroNota filtro)
+    {
+        return RedirectToAction(
+            nameof(Index),
+            FiltroDeNotasDaQuery.ParaRota(filtro));
+    }
+
     private static ExclusaoNotaViewModel CriarConfirmacaoDeExclusao(
         NotaDto nota,
-        ModoListagem modo)
+        FiltroNota filtro)
     {
         return new ExclusaoNotaViewModel
         {
@@ -262,7 +402,9 @@ public sealed class NotasController : Controller
             Descricao = nota.Descricao,
             Prioridade = nota.Prioridade,
             ExcluidaEm = nota.ExcluidaEm,
-            Modo = modo
+            Modo = filtro.Modo,
+            CategoriaIdFiltro = filtro.CategoriaId,
+            SemCategoria = filtro.SemCategoria
         };
     }
 }

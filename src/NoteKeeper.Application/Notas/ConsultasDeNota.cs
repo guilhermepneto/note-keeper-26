@@ -18,6 +18,26 @@ public static class ConsultasDeNota
         };
     }
 
+    public static IQueryable<Nota> AplicarCategoria(
+        this IQueryable<Nota> consulta,
+        Guid? categoriaId,
+        bool semCategoria)
+    {
+        ArgumentNullException.ThrowIfNull(consulta);
+
+        if (categoriaId is Guid id)
+        {
+            return consulta.Where(n => n.Categorias.Any(c => c.Id == id));
+        }
+
+        if (semCategoria)
+        {
+            return consulta.Where(n => !n.Categorias.Any());
+        }
+
+        return consulta;
+    }
+
     public static IQueryable<Nota> OrdenarParaListagem(this IQueryable<Nota> consulta, ModoListagem modo)
     {
         ArgumentNullException.ThrowIfNull(consulta);

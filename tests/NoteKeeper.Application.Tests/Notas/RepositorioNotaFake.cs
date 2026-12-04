@@ -29,6 +29,7 @@ internal sealed class RepositorioNotaFake : IRepositorioNota
     {
         IReadOnlyList<Nota> resultado = Notas.AsQueryable()
             .AplicarModo(filtro.Modo)
+            .AplicarCategoria(filtro.CategoriaId, filtro.SemCategoria)
             .OrdenarParaListagem(filtro.Modo)
             .ToList();
 

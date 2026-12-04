@@ -19,8 +19,13 @@
 }
 
 <form asp-action="ConfirmarExclusaoDefinitiva" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+    @foreach (KeyValuePair<string, string> valor in FiltroDeNotasDaQuery.ParaRota(Model.Filtro))
+    {
+        <input type="hidden" name="@valor.Key" value="@valor.Value" />
+    }
+
     <button type="submit" class="btn btn-danger">Excluir definitivamente</button>
     <a class="btn btn-outline-secondary"
        asp-action="Index"
-       asp-route-modo="@ModoListagemDaQuery.NomeDoModo(Model.Modo)">Cancelar</a>
+       asp-all-route-data="@FiltroDeNotasDaQuery.ParaRota(Model.Filtro)">Cancelar</a>
 </form>

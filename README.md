@@ -10,12 +10,12 @@ Aplicação web de anotações inspirada no Google Keep, de uso individual e sem
 | 1 | Domínio e persistência | Concluída |
 | 2 | Notas e lixeira | Concluída |
 | 3 | Categorias e vínculo N:N | Concluída |
-| 4 | Filtro por categoria | Planejada |
+| 4 | Filtro por categoria | Concluída |
 | 5 | Busca, fixação e arquivamento | Planejada |
 | 6 | Cores e lembretes | Planejada |
 | 7 | Consolidação | Planejada |
 
-A Fase 3 entrega o CRUD de categorias e o vínculo N:N com notas. O filtro por categoria, a busca, a fixação, o arquivamento pela interface, as cores e os lembretes continuam fora desta fase.
+A Fase 4 entrega o filtro da listagem por categoria, com sidebar de navegação e o filtro "Sem categoria", combinado com os modos Ativas, Arquivadas e Lixeira. A busca, a fixação, o arquivamento pela interface, as cores e os lembretes continuam fora desta fase.
 
 ## Stack
 
@@ -84,33 +84,35 @@ tests/
 - Filtro global `Excluida == false` para notas.
 - `CriadaEm`/`AtualizadaEm` preenchidas em UTC no `SaveChanges`.
 - Migration inicial versionada em `src/NoteKeeper.Infrastructure/Persistencia/Migrations`.
-- `RepositorioNota` com `IgnoreQueryFilters` nos modos que precisam de notas excluídas/arquivadas, projeção de listagem ordenada, `Include` das categorias e implementação de `IUnidadeDeTrabalho` na mesma instância `Scoped`.
+- `RepositorioNota` com `IgnoreQueryFilters` nos modos que precisam de notas excluídas/arquivadas, projeção de listagem ordenada, `Include` das categorias, filtro por categoria ou por ausência de categorias e implementação de `IUnidadeDeTrabalho` na mesma instância `Scoped`.
 - `RepositorioCategoria` com listagem ordenada e contagem de notas não excluídas, consultas para edição e exclusão, validação de título e remoção.
 
 ### Aplicação
 
 - `ServicoNota` com os casos de uso de listar, obter para edição, criar, atualizar, enviar para lixeira, restaurar e excluir definitivamente.
-- `ModoListagem` (Ativas, Arquivadas, Lixeira), `FiltroNota`, `DadosNota` e `NotaDto`.
+- `ModoListagem` (Ativas, Arquivadas, Lixeira), `FiltroNota` (modo, categoria e "Sem categoria"), `DadosNota` e `NotaDto`.
 - `DadosNota` e `NotaDto` transportam as categorias; IDs inexistentes são rejeitados com `ExcecaoDeDominio`.
 - `ServicoCategoria` com listar, obter para edição, obter para exclusão, criar, atualizar e excluir, com unicidade case-insensitive do título validada na Application (DTA-04).
 - Exclusão de categoria (RN-07): a categoria é removida definitivamente e as notas não excluídas vinculadas são enviadas para a lixeira, preservando os vínculos com outras categorias.
-- Extensões `AplicarModo` e `OrdenarParaListagem` sobre `IQueryable<Nota>`, reutilizadas pelo repositório.
+- Extensões `AplicarModo`, `AplicarCategoria` e `OrdenarParaListagem` sobre `IQueryable<Nota>`, reutilizadas pelo repositório.
 - `IRepositorioNota`, `IRepositorioCategoria` e `IUnidadeDeTrabalho` como portas da camada de aplicação.
 
 ### Web
 
-- `NotasController` em `/notas` com listagem por modo, criação, edição, exclusão, restauração e exclusão definitiva (POST/Redirect/Get e `TempData`).
+- `NotasController` em `/notas` com listagem por modo e por categoria, criação, edição, exclusão, restauração e exclusão definitiva (POST/Redirect/Get e `TempData`).
 - Exclusões em páginas de confirmação dedicadas (`Excluir` e `ExcluirDefinitivamente`), no mesmo padrão de criação e edição: o GET mostra os dados da nota e o POST confirma a ação.
 - `HomeController.Index` redireciona para `/notas`; a rota padrão continua no `Home`.
 - `CategoriasController` em `/categorias` com listagem, criação, edição e exclusão em página de confirmação (POST/Redirect/Get e `TempData`).
 - Telas `Index`, `Criar` e `Editar` em pt-BR, com partials `_FormularioNota` e `_FormularioCategoria`, validação client/server e confirmação nas ações destrutivas.
 - O formulário de nota permite marcar zero, uma ou várias categorias; os cards exibem badges com as categorias em todos os modos.
+- A listagem exibe uma sidebar com "Todas", "Sem categoria" e as categorias cadastradas, em ordem alfabética e com o filtro ativo destacado, em todos os modos.
+- Criar, editar, excluir, restaurar e excluir definitivamente preservam o modo e o filtro de origem ao voltar para a listagem. Se a nota criada ou editada não pertencer mais ao filtro ativo, ela deixa de aparecer na lista, mas o filtro permanece.
 - Navegação Notas/Arquivadas/Lixeira/Categorias no layout.
 
 ### Testes
 
 - 39 testes de domínio cobrindo RN-01, RN-02, RN-03, o formato do título de categoria (RN-04), a substituição de categorias na nota e as transições de lixeira/arquivamento.
-- 38 testes de aplicação cobrindo filtros de listagem (RN-05), criação, atualização preservando cor/lembrete, exclusão lógica idempotente, restauração, consulta para a lixeira, exclusão definitiva (RN-06), CRUD de categorias e exclusão com envio das notas para a lixeira (RN-07).
+- 49 testes de aplicação cobrindo filtros de listagem (RN-05 e RN-08), criação, atualização preservando cor/lembrete, exclusão lógica idempotente, restauração, consulta para a lixeira, exclusão definitiva (RN-06), CRUD de categorias e exclusão com envio das notas para a lixeira (RN-07).
 
 ## Pré-requisitos
 
@@ -150,6 +152,8 @@ Perfis disponíveis:
 | `/notas` | GET | Notas ativas |
 | `/notas?modo=arquivadas` | GET | Notas arquivadas |
 | `/notas?modo=lixeira` | GET | Notas na lixeira |
+| `/notas?categoriaId={id}` | GET | Notas da categoria no modo atual |
+| `/notas?semCategoria=true` | GET | Notas sem categoria no modo atual |
 | `/notas/criar` | GET/POST | Formulário e criação de nota |
 | `/notas/{id}/editar` | GET/POST | Formulário e atualização de nota |
 | `/notas/{id}/excluir` | GET/POST | Página de confirmação e envio da nota para a lixeira |
@@ -160,7 +164,7 @@ Perfis disponíveis:
 | `/categorias/{id}/editar` | GET/POST | Formulário e atualização de categoria |
 | `/categorias/{id}/excluir` | GET/POST | Página de confirmação e exclusão da categoria, enviando as notas vinculadas para a lixeira |
 
-Modo ausente ou inválido na query string cai em `Ativas`. As ações de escrita usam POST/Redirect/Get com `TempData` para as mensagens.
+Modo ausente ou inválido na query string cai em `Ativas`. O filtro por categoria aceita `categoriaId` de uma categoria existente e pode ser combinado com `modo`; `semCategoria=true` filtra notas sem vínculo. `categoriaId` inválido ou inexistente cai para a listagem sem filtro, e a categoria tem precedência quando ambos os filtros são informados. As ações de escrita usam POST/Redirect/Get com `TempData` para as mensagens.
 
 ## Como testar
 

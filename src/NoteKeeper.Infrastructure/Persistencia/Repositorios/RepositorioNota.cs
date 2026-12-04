@@ -40,6 +40,7 @@ public sealed class RepositorioNota : IRepositorioNota, IUnidadeDeTrabalho
             .AsNoTracking()
             .Include(n => n.Categorias)
             .AplicarModo(filtro.Modo)
+            .AplicarCategoria(filtro.CategoriaId, filtro.SemCategoria)
             .OrdenarParaListagem(filtro.Modo)
             .ToListAsync(ct);
     }

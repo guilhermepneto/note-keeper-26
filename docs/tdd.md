@@ -10,7 +10,7 @@ O NoteKeeper é uma aplicação web de anotações inspirada no Google Keep, de 
 
 - **Produto:** [prd.md](prd.md)
 - **Uso:** individual, local ou em ambiente privado
-- **Status:** Fases 0 e 1 concluídas; Fase 2 planejada
+- **Status:** Fases 0 a 4 concluídas; Fase 5 planejada
 
 ## 2. Resumo das decisões
 
@@ -69,7 +69,7 @@ Web ──> Application ──> Domain
 - **Domain**: entidades com construtores/fábricas que garantem as regras de domínio; sem atributos de banco.
 - **Application**: serviços de caso de uso (`ServicoNota`, `ServicoCategoria`), DTOs, interfaces de repositório (`IRepositorioNota`, `IRepositorioCategoria`, `IUnidadeDeTrabalho`) e filtros (`FiltroNota`, `ModoListagem`).
 - **Infrastructure**: `ContextoNoteKeeper`, `IEntityTypeConfiguration<>` por entidade (`ConfiguracaoNota`, `ConfiguracaoCategoria`), índices, migrations, repositórios e composição em `AdicionarInfraestrutura`. `CriadaEm`/`AtualizadaEm` centralizadas em `SaveChangesAsync`.
-- **Web**: controllers finos (`NotasController`, `CategoriasController`), ViewModels com DataAnnotations, Views Razor e filtros por query string (`?categoriaId=&q=&modo=arquivadas|lixeira`).
+- **Web**: controllers finos (`NotasController`, `CategoriasController`), ViewModels com DataAnnotations, Views Razor e filtros por query string (`?categoriaId=&semCategoria=&q=&modo=arquivadas|lixeira`).
 
 **Sem projeto de Web API:** controllers, Views Razor e a orquestração das telas vivem no mesmo `NoteKeeper.Web`, que consome a camada Application diretamente — sem endpoints REST intermediários. Se um cliente externo for necessário no futuro, a Application já fica isolada o suficiente para receber um projeto de API sem reescrever as regras de negócio.
 
@@ -194,7 +194,7 @@ As regras **RN-01 a RN-12** descrevem o comportamento esperado do produto e est�
 
 | Rota | Descrição |
 |---|---|
-| `GET /notas` | Listagem com filtros (`categoriaId`, `q`, `modo`) |
+| `GET /notas` | Listagem com filtros (`modo`, `categoriaId`, `semCategoria`; `q` na Fase 5) |
 | `GET/POST /notas/criar` | Criação |
 | `GET/POST /notas/{id}/editar` | Edição |
 | `POST /notas/{id}/fixar` | Alterna fixação |
@@ -440,3 +440,4 @@ Itens fora do escopo atual, para depois da validação do MVP:
 | 24/11/2026 | Criação do documento, consolidando as decisões técnicas que estavam no planejamento de produto |
 | 24/11/2026 | Inclusão do roadmap de implementação em fases (seção 13) |
 | 26/11/2026 | Fechamento de DTA-01, DTA-02 e DTA-04 durante a Fase 1 |
+| 03/12/2026 | Fase 4 implementada: filtro por categoria e "Sem categoria" em todos os modos, com sidebar de navegação |

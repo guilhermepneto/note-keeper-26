@@ -1,0 +1,32 @@
+@model NotasIndexViewModel
+@{
+    string modo = ModoListagemDaQuery.NomeDoModo(Model.Modo);
+    bool todasAtivo = Model.Filtro.CategoriaId is null && !Model.Filtro.SemCategoria;
+}
+
+<div class="card">
+    <div class="card-header fw-semibold">Categorias</div>
+    <div class="list-group list-group-flush">
+        <a class="list-group-item list-group-item-action @(todasAtivo ? "active" : string.Empty)"
+           asp-action="Index"
+           asp-route-modo="@modo"
+           aria-current="@(todasAtivo ? "page" : null)">Todas</a>
+
+        <a class="list-group-item list-group-item-action @(Model.Filtro.SemCategoria ? "active" : string.Empty)"
+           asp-action="Index"
+           asp-route-modo="@modo"
+           asp-route-semCategoria="true"
+           aria-current="@(Model.Filtro.SemCategoria ? "page" : null)">Sem categoria</a>
+
+        @foreach (CategoriaResumoDto categoria in Model.Categorias)
+        {
+            bool ativo = Model.Filtro.CategoriaId == categoria.Id;
+
+            <a class="list-group-item list-group-item-action @(ativo ? "active" : string.Empty)"
+               asp-action="Index"
+               asp-route-modo="@modo"
+               asp-route-categoriaId="@categoria.Id"
+               aria-current="@(ativo ? "page" : null)">@categoria.Titulo</a>
+        }
+    </div>
+</div>

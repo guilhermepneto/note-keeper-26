@@ -16,4 +16,15 @@ public sealed class ExclusaoNotaViewModel
     public DateTime? ExcluidaEm { get; init; }
 
     public ModoListagem Modo { get; init; } = ModoListagem.Ativas;
+
+    public Guid? CategoriaIdFiltro { get; init; }
+
+    public bool SemCategoria { get; init; }
+
+    public FiltroNota Filtro => new()
+    {
+        Modo = Modo,
+        CategoriaId = CategoriaIdFiltro,
+        SemCategoria = SemCategoria
+    };
 }
